@@ -144,6 +144,23 @@
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
   .pulsing{animation:pulse 1.5s infinite}
   @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* API KEY INPUT */
+  .api-key-wrap{width:460px;max-width:90vw;margin-top:20px}
+  .api-key-label{font-size:11px;color:var(--muted);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+  .api-key-label a{color:var(--cyan);text-decoration:none}
+  .api-key-label a:hover{text-decoration:underline}
+  .api-key-row{display:flex;gap:8px}
+  .api-key-input{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:9px 13px;color:var(--text);font-size:12px;font-family:inherit;outline:none}
+  .api-key-input:focus{border-color:var(--cyan)}
+  .api-key-input::placeholder{color:var(--muted)}
+  .api-key-save{background:var(--cyan);border:none;color:#000;border-radius:8px;padding:9px 16px;
+    cursor:pointer;font-weight:700;font-size:12px;font-family:inherit;white-space:nowrap}
+  .api-key-save:hover{filter:brightness(1.1)}
+  .api-key-status{font-size:11px;margin-top:7px;min-height:16px}
+  .api-key-ok{color:var(--green)}
+  .api-key-missing{color:var(--amber)}
 </style>
 </head>
 <body>
@@ -171,6 +188,17 @@
     <div class="drop-sub">or click to browse · CSV files only</div>
   </div>
   <input type="file" id="file-input" accept=".csv" style="display:none" onchange="handleFile(event)"/>
+  <div class="api-key-wrap">
+    <div class="api-key-label">
+      🔑 Anthropic API Key (required for AI features) &nbsp;·&nbsp;
+      <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Get one free →</a>
+    </div>
+    <div class="api-key-row">
+      <input type="password" id="api-key-input" class="api-key-input" placeholder="sk-ant-…" autocomplete="off"/>
+      <button class="api-key-save" onclick="saveApiKey()">Save</button>
+    </div>
+    <div id="api-key-status" class="api-key-status api-key-missing">⚠ Enter your key to enable AI Insights and Chat</div>
+  </div>
   <div class="feature-pills">
     <span class="pill">🔍 AI Diagnosis</span>
     <span class="pill">🧹 Auto-Clean</span>
@@ -247,6 +275,28 @@
 // ── STATE ──────────────────────────────────────────────────────────────────────
 let rawData = [], cleanData = [], columns = [], colTypes = {}, issues = [], fixLog = [], charts = [];
 let insightsLoaded = false;
+let userApiKey = '';
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    document.getElementById('api-key-status').className = 'api-key-status api-key-missing';
+    document.getElementById('api-key-status').textContent = '⚠ Key must start with sk-ant-';
+    return;
+  }
+  userApiKey = val;
+  document.getElementById('api-key-status').className = 'api-key-status api-key-ok';
+  document.getElementById('api-key-status').textContent = '✓ API key saved — AI features enabled';
+}
+
+function getApiHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'x-api-key': userApiKey,
+    'anthropic-version': '2023-06-01',
+    'anthropic-dangerous-request-browser': 'true'
+  };
+}
 const COLORS = ['#00e5ff','#7c3aed','#f59e0b','#10b981','#ef4444','#ec4899','#8b5cf6'];
 
 // ── DRAG & DROP ────────────────────────────────────────────────────────────────
@@ -540,11 +590,18 @@ async function loadInsights(force=false) {
   insightsLoaded=true;
   document.getElementById('insights-body').innerHTML='<div class="loading pulsing">✦ Analyzing patterns in your data...</div>';
   document.getElementById('insights-meta').textContent='';
+  if (!userApiKey) {
+    document.getElementById('insights-body').innerHTML=`<div class="card" style="border-color:rgba(245,158,11,.3)">
+      <div style="color:var(--amber);font-weight:700;margin-bottom:8px">🔑 API Key Required</div>
+      <div style="color:var(--muted);font-size:12px">Enter your Anthropic API key on the upload screen to enable AI Insights.<br>Go to <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--cyan)">console.anthropic.com</a> to get one.</div>
+    </div>`;
+    insightsLoaded=false; return;
+  }
   try {
     const statsStr=columns.slice(0,8).map(c=>`${c}(${colTypes[c]}):${JSON.stringify(computeStats(cleanData,c,colTypes[c]))}`).join('\n');
     const sample=JSON.stringify(cleanData.slice(0,50));
     const system=`You are DataPulse's insight engine. Analyze this dataset and produce exactly 5 surprising, non-obvious insights. Each must start with a surprising finding and include specific numbers. Return exactly 5 insights separated by "|||". No numbering, no preamble. Be specific and data-driven.`;
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:[{role:'user',content:`Dataset: ${cleanData.length} rows, ${columns.length} cols\nStats:\n${statsStr}\nSample:\n${sample}`}]})});
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:getApiHeaders(),body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:1000,system,messages:[{role:'user',content:`Dataset: ${cleanData.length} rows, ${columns.length} cols\nStats:\n${statsStr}\nSample:\n${sample}`}]})});
     const d=await res.json();
     const text=d.content?.[0]?.text||'';
     const parts=text.split('|||').map(s=>s.trim()).filter(Boolean);
@@ -574,7 +631,8 @@ async function sendChat() {
   const statsStr=columns.slice(0,6).map(c=>`${c}:${JSON.stringify(computeStats(cleanData,c,colTypes[c]))}`).join('\n');
   const system=`You are DataPulse, an expert data analyst AI. Dataset: ${cleanData.length} rows, columns: ${columns.join(', ')}. Types: ${JSON.stringify(colTypes)}. Stats: ${statsStr}. Sample (30 rows): ${JSON.stringify(cleanData.slice(0,30))}. Answer concisely and insightfully. Surface non-obvious patterns. Under 120 words. Be direct and confident.`;
   try {
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:chatHistory})});
+    if (!userApiKey) { appendMsg('ai','🔑 Please enter your Anthropic API key on the upload screen first.'); document.getElementById('send-btn').disabled=false; return; }
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:getApiHeaders(),body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:1000,system,messages:chatHistory})});
     const d=await res.json();
     const reply=d.content?.[0]?.text||'Sorry, no response.';
     chatHistory.push({role:'assistant',content:reply});
