@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DataPulse ⚡ AI Data Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap');
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0a0b0f;--surface:#111318;--border:#1e2230;
+    --cyan:#00e5ff;--purple:#7c3aed;--amber:#f59e0b;
+    --green:#10b981;--red:#ef4444;--text:#e8eaf0;--muted:#6b7280;
+  }
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:'IBM Plex Mono',monospace}
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+  /* HEADER */
+  header{position:sticky;top:0;z-index:100;background:rgba(10,11,15,.92);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);height:54px;display:flex;align-items:center;padding:0 28px;gap:14px}
+  .logo{display:flex;align-items:center;gap:9px}
+  .logo-badge{background:var(--cyan);color:#000;font-weight:800;font-size:13px;padding:3px 10px;border-radius:6px}
+  .logo-name{font-family:'Syne',sans-serif;font-weight:800;font-size:19px;letter-spacing:-.5px}
+  .logo-ai{background:rgba(0,229,255,.15);color:var(--cyan);border:1px solid rgba(0,229,255,.35);
+    border-radius:4px;font-size:10px;font-weight:700;padding:2px 7px;letter-spacing:1px}
+  .header-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .quality-badge{border-radius:6px;padding:4px 13px;font-size:12px;font-weight:700;display:none}
+  .btn-sm{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;
+    padding:5px 13px;cursor:pointer;font-size:12px;font-family:inherit;display:none}
+  .btn-sm:hover{border-color:var(--cyan);color:var(--cyan)}
+
+  /* UPLOAD */
+  #upload-screen{min-height:calc(100vh - 54px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;animation:fadein .5s}
+  .hero-title{font-family:'Syne',sans-serif;font-weight:800;font-size:48px;line-height:1.1;text-align:center;margin-bottom:14px}
+  .hero-sub{color:var(--muted);font-size:14px;text-align:center;max-width:440px;line-height:1.7;margin-bottom:44px}
+  .drop-zone{width:460px;max-width:90vw;border:2px dashed var(--border);border-radius:16px;
+    padding:52px 28px;text-align:center;cursor:pointer;background:var(--surface);transition:all .2s;position:relative;overflow:hidden}
+  .drop-zone:hover,.drop-zone.drag{border-color:var(--cyan);background:rgba(0,229,255,.05)}
+  .drop-icon{font-size:42px;margin-bottom:14px}
+  .drop-title{font-weight:700;font-size:15px;margin-bottom:7px}
+  .drop-sub{color:var(--muted);font-size:12px}
+  .feature-pills{display:flex;gap:20px;margin-top:44px;flex-wrap:wrap;justify-content:center}
+  .pill{color:var(--muted);font-size:12px}
+
+  /* MAIN APP */
+  #app-screen{display:none;padding:22px 28px;animation:fadein .4s}
+
+  /* STATS ROW */
+  .stats-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;min-width:110px}
+  .stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .stat-val{font-size:22px;font-weight:800;margin-top:4px}
+  .stat-sub{font-size:10px;color:var(--muted);margin-top:2px}
+
+  /* TABS */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:18px}
+  .tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);
+    padding:8px 15px;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s}
+  .tab.active{color:var(--cyan);border-bottom-color:var(--cyan);font-weight:700}
+  .tab-panel{display:none}.tab-panel.active{display:block}
+
+  /* CARDS */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:18px;margin-bottom:10px}
+  .card-title{font-weight:700;font-size:13px;margin-bottom:12px}
+
+  /* ISSUE CARDS */
+  .issue-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:13px 16px;display:flex;align-items:center;gap:13px;margin-bottom:8px}
+  .issue-icon{font-size:20px;flex-shrink:0}
+  .issue-body{flex:1}
+  .issue-title{font-weight:600;font-size:13px}
+  .issue-sub{color:var(--muted);font-size:11px;margin-top:2px}
+  .severity{border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;text-transform:uppercase}
+  .sev-high{background:rgba(239,68,68,.18);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+  .sev-medium{background:rgba(245,158,11,.18);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+  .sev-low{background:rgba(107,114,128,.18);color:var(--muted);border:1px solid rgba(107,114,128,.3)}
+  .fix-btn{background:rgba(0,229,255,.12);border:1px solid rgba(0,229,255,.3);color:var(--cyan);
+    border-radius:6px;padding:6px 13px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;white-space:nowrap}
+  .fix-btn:hover{background:rgba(0,229,255,.22)}
+
+  /* CHARTS GRID */
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px}
+  .chart-label{font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:12px}
+  canvas{max-height:200px}
+
+  /* EXPLORE */
+  .col-explorer{display:flex;flex-direction:column;gap:12px}
+  .col-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px}
+  .col-header{display:flex;gap:20px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}
+  .col-name{font-weight:700;font-size:14px}
+  .col-type{font-size:10px;color:var(--muted);background:var(--border);border-radius:4px;padding:2px 7px;margin-top:3px}
+  .mini-stats{display:flex;gap:16px;flex-wrap:wrap}
+  .ms{font-size:10px;color:var(--muted)}
+  .ms span{display:block;font-size:14px;font-weight:700;color:var(--text)}
+
+  /* INSIGHTS */
+  .insight-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:14px 17px;margin-bottom:10px;border-left:3px solid}
+  .insight-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+  .insight-text{font-size:13px;line-height:1.65;color:var(--text)}
+  .regen-btn{background:rgba(124,58,237,.2);border:1px solid rgba(124,58,237,.4);color:#c4b5fd;
+    border-radius:6px;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit}
+  .regen-btn:hover{background:rgba(124,58,237,.35)}
+
+  /* CHAT */
+  .chat-box{background:var(--surface);border:1px solid var(--border);border-radius:11px;overflow:hidden}
+  .chat-header{padding:13px 17px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px}
+  .chat-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .chat-messages{height:300px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .msg{display:flex}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:80%;padding:10px 14px;font-size:12px;line-height:1.6;border-radius:14px;border:1px solid}
+  .bubble.user{background:rgba(124,58,237,.25);border-color:rgba(124,58,237,.4);border-radius:14px 14px 4px 14px}
+  .bubble.ai{background:var(--bg);border-color:var(--border);border-radius:14px 14px 14px 4px}
+  .ai-tag{color:var(--cyan);font-weight:700;font-size:10px;display:block;margin-bottom:4px;letter-spacing:1px}
+  .chat-input-row{padding:11px 14px;border-top:1px solid var(--border);display:flex;gap:9px}
+  .chat-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:7px;
+    padding:9px 13px;color:var(--text);font-size:12px;font-family:inherit;outline:none}
+  .chat-input:focus{border-color:var(--cyan)}
+  .send-btn{background:var(--cyan);border:none;color:#000;border-radius:7px;padding:9px 18px;
+    cursor:pointer;font-weight:700;font-size:13px}
+  .send-btn:disabled{opacity:.4;cursor:default}
+  .suggestions{display:flex;flex-wrap:wrap;gap:7px;padding:10px 14px;border-top:1px solid var(--border)}
+  .sug-btn{background:var(--border);border:none;color:var(--muted);border-radius:20px;padding:5px 12px;
+    cursor:pointer;font-size:11px;font-family:inherit}
+  .sug-btn:hover{color:var(--text)}
+
+  /* FIX LOG */
+  .fix-log{margin-top:20px}
+  .fix-log-title{font-weight:700;font-size:13px;color:var(--green);margin-bottom:10px}
+  .fix-entry{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:7px;
+    padding:7px 13px;font-size:11px;color:var(--green);margin-bottom:6px}
+
+  /* EMPTY STATE */
+  .empty{text-align:center;padding:50px 20px;color:var(--muted);font-size:13px}
+  .empty-icon{font-size:36px;margin-bottom:12px}
+
+  /* LOADING */
+  .loading{text-align:center;padding:50px;color:var(--cyan);font-size:13px;font-weight:700}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .pulsing{animation:pulse 1.5s infinite}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-badge">⚡ DataPulse</div>
+    <div class="logo-ai">AI</div>
+  </div>
+  <div class="header-right">
+    <span id="file-name" style="color:var(--muted);font-size:11px"></span>
+    <span id="quality-badge" class="quality-badge"></span>
+    <button class="btn-sm" id="reset-btn" onclick="resetApp()">← New File</button>
+  </div>
+</header>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="hero-title">From <span style="color:var(--cyan)">Noise</span><br>to <span style="color:var(--purple)">Insight</span></div>
+  <div class="hero-sub">Drop any CSV. AI diagnoses quality issues, auto-cleans your data, and surfaces patterns you never knew existed.</div>
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="drop-icon">📂</div>
+    <div class="drop-title">Drop your CSV here</div>
+    <div class="drop-sub">or click to browse · CSV files only</div>
+  </div>
+  <input type="file" id="file-input" accept=".csv" style="display:none" onchange="handleFile(event)"/>
+  <div class="feature-pills">
+    <span class="pill">🔍 AI Diagnosis</span>
+    <span class="pill">🧹 Auto-Clean</span>
+    <span class="pill">💡 Pattern Discovery</span>
+    <span class="pill">💬 NL Queries</span>
+  </div>
+</div>
+
+<!-- APP SCREEN -->
+<div id="app-screen">
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Rows</div><div class="stat-val" id="s-rows">—</div><div class="stat-sub">records</div></div>
+    <div class="stat-card"><div class="stat-label">Columns</div><div class="stat-val" id="s-cols">—</div><div class="stat-sub" id="s-cols-sub"></div></div>
+    <div class="stat-card"><div class="stat-label">Issues</div><div class="stat-val" id="s-issues" style="color:var(--amber)">—</div><div class="stat-sub">quality flags</div></div>
+    <div class="stat-card"><div class="stat-label">Fixed</div><div class="stat-val" id="s-fixed" style="color:var(--green)">0</div><div class="stat-sub">auto-repairs</div></div>
+    <div class="stat-card"><div class="stat-label">Quality</div><div class="stat-val" id="s-quality">—</div><div class="stat-sub">health score</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overview',this)">📊 Overview</button>
+    <button class="tab" onclick="showTab('diagnose',this)">🔬 Diagnose</button>
+    <button class="tab" onclick="showTab('explore',this)">🔭 Explore</button>
+    <button class="tab" onclick="showTab('insights',this); loadInsights()">✦ AI Insights</button>
+    <button class="tab" onclick="showTab('chat',this)">💬 Ask Data</button>
+  </div>
+
+  <!-- Overview -->
+  <div class="tab-panel active" id="tab-overview">
+    <div class="charts-grid" id="charts-grid"></div>
+  </div>
+
+  <!-- Diagnose -->
+  <div class="tab-panel" id="tab-diagnose">
+    <div id="issues-list"></div>
+    <div id="fix-log-section" class="fix-log" style="display:none">
+      <div class="fix-log-title">✓ Fix Audit Log</div>
+      <div id="fix-log-entries"></div>
+    </div>
+  </div>
+
+  <!-- Explore -->
+  <div class="tab-panel" id="tab-explore">
+    <div class="col-explorer" id="col-explorer"></div>
+  </div>
+
+  <!-- Insights -->
+  <div class="tab-panel" id="tab-insights">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <span style="color:var(--muted);font-size:12px" id="insights-meta"></span>
+      <button class="regen-btn" onclick="loadInsights(true)">↻ Regenerate</button>
+    </div>
+    <div id="insights-body"><div class="loading pulsing">✦ Waiting for insights tab...</div></div>
+  </div>
+
+  <!-- Chat -->
+  <div class="tab-panel" id="tab-chat">
+    <div class="chat-box">
+      <div class="chat-header"><div class="chat-dot"></div>Data Chat <span style="color:var(--muted);font-weight:400;font-size:11px" id="chat-meta"></span></div>
+      <div class="chat-messages" id="chat-messages">
+        <div style="color:var(--muted);font-size:12px;text-align:center;padding-top:16px">Ask anything about your data...</div>
+      </div>
+      <div class="suggestions" id="chat-suggestions"></div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chat-input" placeholder="Ask about your data..." onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button class="send-btn" id="send-btn" onclick="sendChat()">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+let rawData = [], cleanData = [], columns = [], colTypes = {}, issues = [], fixLog = [], charts = [];
+let insightsLoaded = false;
+const COLORS = ['#00e5ff','#7c3aed','#f59e0b','#10b981','#ef4444','#ec4899','#8b5cf6'];
+
+// ── DRAG & DROP ────────────────────────────────────────────────────────────────
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); const f = e.dataTransfer.files[0]; if(f) processCSV(f); });
+
+function handleFile(e) { const f = e.target.files[0]; if(f) processCSV(f); }
+
+// ── CSV PROCESSING ─────────────────────────────────────────────────────────────
+function processCSV(file) {
+  Papa.parse(file, { header: true, skipEmptyLines: true, complete: r => {
+    rawData = r.data; cleanData = JSON.parse(JSON.stringify(rawData));
+    columns = Object.keys(rawData[0] || {});
+    colTypes = detectTypes(cleanData);
+    issues = diagnose(cleanData);
+    fixLog = []; insightsLoaded = false;
+    document.getElementById('file-name').textContent = file.name;
+    document.getElementById('reset-btn').style.display = 'block';
+    document.getElementById('quality-badge').style.display = 'block';
+    document.getElementById('upload-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'block';
+    updateStats(); renderOverview(); renderDiagnose(); renderExplore();
+    showTab('overview', document.querySelector('.tab.active'));
+    // chat suggestions
+    const sugs = ["What's the most interesting pattern?","Any anomalies I should know about?","Summarize key statistics","What correlations exist?"];
+    document.getElementById('chat-suggestions').innerHTML = sugs.map(s => `<button class="sug-btn" onclick="setSug('${s}')">${s}</button>`).join('');
+    document.getElementById('chat-meta').textContent = '· ' + cleanData.length + ' rows loaded';
+    document.getElementById('insights-meta').textContent = '';
+    document.getElementById('insights-body').innerHTML = '<div class="loading">Click "✦ AI Insights" tab to generate</div>';
+  }});
+}
+
+function setSug(s) { document.getElementById('chat-input').value = s; }
+
+// ── TYPE DETECTION ─────────────────────────────────────────────────────────────
+function detectTypes(data) {
+  const t = {};
+  columns.forEach(c => {
+    const vals = data.map(r => r[c]).filter(v => v !== null && v !== undefined && v !== '');
+    const nums = vals.filter(v => !isNaN(Number(v)) && v !== '');
+    t[c] = nums.length / Math.max(vals.length, 1) > 0.8 ? 'number' : 'string';
+  });
+  return t;
+}
+
+// ── DIAGNOSE ───────────────────────────────────────────────────────────────────
+function diagnose(data) {
+  const res = [];
+  columns.forEach(c => {
+    const vals = data.map(r => r[c]);
+    const nulls = vals.filter(v => v === null || v === undefined || v === '').length;
+    if (nulls > 0) res.push({ type:'missing', col:c, count:nulls, pct:((nulls/data.length)*100).toFixed(1), severity: nulls/data.length > 0.3 ? 'high' : 'medium' });
+    if (colTypes[c] === 'number') {
+      const nums = vals.filter(v => !isNaN(Number(v)) && v !== '').map(Number);
+      if (nums.length > 4) {
+        const s = [...nums].sort((a,b)=>a-b);
+        const q1=s[Math.floor(s.length*.25)], q3=s[Math.floor(s.length*.75)], iqr=q3-q1;
+        const out = nums.filter(n => n < q1-1.5*iqr || n > q3+1.5*iqr);
+        if (out.length) res.push({ type:'outlier', col:c, count:out.length, pct:((out.length/nums.length)*100).toFixed(1), severity:'medium' });
+      }
+    }
+    if (colTypes[c] === 'string') {
+      const ws = vals.filter(v => v && v !== v.trim()).length;
+      if (ws) res.push({ type:'whitespace', col:c, count:ws, pct:((ws/data.length)*100).toFixed(1), severity:'low' });
+    }
+  });
+  const keys = data.map(r => JSON.stringify(r)), dupes = keys.length - new Set(keys).size;
+  if (dupes) res.push({ type:'duplicate', col:'entire row', count:dupes, pct:((dupes/data.length)*100).toFixed(1), severity:'high' });
+  return res;
+}
+
+// ── STATS ──────────────────────────────────────────────────────────────────────
+function computeStats(data, col, type) {
+  const vals = data.map(r => r[col]).filter(v => v !== null && v !== undefined && v !== '');
+  if (type === 'number') {
+    const nums = vals.filter(v => !isNaN(Number(v))).map(Number);
+    if (!nums.length) return null;
+    const sum = nums.reduce((a,b)=>a+b,0), mean = sum/nums.length;
+    const sorted = [...nums].sort((a,b)=>a-b);
+    const med = sorted[Math.floor(sorted.length/2)];
+    const std = Math.sqrt(nums.reduce((a,b)=>a+(b-mean)**2,0)/nums.length);
+    return { mean:mean.toFixed(2), median:med.toFixed(2), std:std.toFixed(2), min:sorted[0], max:sorted[sorted.length-1], count:nums.length, nums };
+  } else {
+    const freq = {};
+    vals.forEach(v => { freq[v]=(freq[v]||0)+1; });
+    return { unique:Object.keys(freq).length, top:Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8), count:vals.length };
+  }
+}
+
+// ── QUALITY SCORE ──────────────────────────────────────────────────────────────
+function qualityScore() {
+  return Math.max(0, 100 - issues.reduce((a,b) => a + (b.severity==='high'?20:b.severity==='medium'?10:5), 0));
+}
+
+function scoreColor(s) { return s>=80?'var(--green)':s>=60?'var(--amber)':'var(--red)'; }
+
+// ── UPDATE STATS BAR ───────────────────────────────────────────────────────────
+function updateStats() {
+  const nums = columns.filter(c=>colTypes[c]==='number'), cats = columns.filter(c=>colTypes[c]==='string');
+  document.getElementById('s-rows').textContent = cleanData.length.toLocaleString();
+  document.getElementById('s-cols').textContent = columns.length;
+  document.getElementById('s-cols-sub').textContent = nums.length+'n · '+cats.length+'s';
+  document.getElementById('s-issues').textContent = issues.length;
+  document.getElementById('s-issues').style.color = issues.length>0?'var(--amber)':'var(--green)';
+  document.getElementById('s-fixed').textContent = fixLog.length;
+  const qs = qualityScore();
+  document.getElementById('s-quality').textContent = qs+'%';
+  document.getElementById('s-quality').style.color = scoreColor(qs);
+  const qb = document.getElementById('quality-badge');
+  qb.textContent = 'Quality: '+qs+'%';
+  qb.style.background = scoreColor(qs)+'22'; qb.style.color = scoreColor(qs);
+  qb.style.border = '1px solid '+scoreColor(qs)+'44';
+}
+
+// ── TAB SWITCH ─────────────────────────────────────────────────────────────────
+function showTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+// ── RENDER OVERVIEW ────────────────────────────────────────────────────────────
+function renderOverview() {
+  charts.forEach(c => c.destroy()); charts = [];
+  const grid = document.getElementById('charts-grid');
+  grid.innerHTML = '';
+  const nums = columns.filter(c=>colTypes[c]==='number');
+  const cats = columns.filter(c=>colTypes[c]==='string');
+
+  // Line chart - first numeric col
+  if (nums.length > 0) {
+    const col = nums[0], pts = cleanData.slice(0,80).map((r,i)=>({x:i,y:Number(r[col])||0}));
+    addChart(grid, col+' — Trend', 'line', {
+      labels: pts.map(p=>p.x),
+      datasets:[{label:col, data:pts.map(p=>p.y), borderColor:COLORS[0], backgroundColor:'rgba(0,229,255,.08)', tension:.4, pointRadius:0, borderWidth:2}]
+    });
+  }
+  // Bar chart - cat vs num
+  if (cats.length && nums.length) {
+    const cc=cats[0], nc=nums[0];
+    const freq={};
+    cleanData.forEach(r=>{ const k=r[cc]||'?'; freq[k]=(freq[k]||0)+Number(r[nc]||0); });
+    const top = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    addChart(grid, nc+' by '+cc, 'bar', {
+      labels: top.map(e=>e[0].length>12?e[0].slice(0,12)+'…':e[0]),
+      datasets:[{label:nc, data:top.map(e=>+e[1].toFixed(2)), backgroundColor:top.map((_,i)=>COLORS[i%COLORS.length]+'cc'), borderRadius:5}]
+    });
+  }
+  // Scatter - first two numeric cols
+  if (nums.length >= 2) {
+    const cx=nums[0], cy=nums[1];
+    addChart(grid, cx+' vs '+cy, 'scatter', {
+      datasets:[{label:'Data', data:cleanData.slice(0,150).map(r=>({x:Number(r[cx])||0, y:Number(r[cy])||0})),
+        backgroundColor:COLORS[2]+'99', pointRadius:4}]
+    });
+  }
+  // Column summary table as card
+  const div = document.createElement('div');
+  div.className = 'chart-wrap';
+  div.style.gridColumn = nums.length < 2 ? '1/-1' : '';
+  div.innerHTML = '<div class="chart-label" style="color:var(--text)">Column Summary</div>';
+  const tbl = document.createElement('div');
+  tbl.style.cssText='display:flex;flex-direction:column;gap:7px;max-height:180px;overflow-y:auto';
+  columns.slice(0,12).forEach(c=>{
+    const st = computeStats(cleanData,c,colTypes[c]);
+    const detail = colTypes[c]==='number' ? `μ=${st?.mean}` : `${st?.unique} unique`;
+    tbl.innerHTML += `<div style="display:flex;justify-content:space-between;font-size:11px;align-items:center">
+      <span style="color:var(--cyan);font-weight:600">${c}</span>
+      <span style="color:var(--muted);background:var(--border);border-radius:3px;padding:1px 7px">${colTypes[c]}</span>
+      <span style="color:var(--muted)">${detail}</span>
+    </div>`;
+  });
+  div.appendChild(tbl); grid.appendChild(div);
+}
+
+function addChart(container, label, type, data) {
+  const wrap = document.createElement('div'); wrap.className='chart-wrap';
+  wrap.innerHTML = `<div class="chart-label">${label}</div><canvas></canvas>`;
+  container.appendChild(wrap);
+  const ctx = wrap.querySelector('canvas').getContext('2d');
+  const cfg = {
+    type, data,
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:600},
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#6b7280',font:{size:9}}, grid:{color:'#1e2230'}},
+        y:{ticks:{color:'#6b7280',font:{size:9}}, grid:{color:'#1e2230'}}
+      }
+    }
+  };
+  if(type==='scatter') { cfg.options.scales.x.title={display:false}; }
+  const ch = new Chart(ctx, cfg); charts.push(ch);
+}
+
+// ── RENDER DIAGNOSE ────────────────────────────────────────────────────────────
+function renderDiagnose() {
+  const el = document.getElementById('issues-list');
+  if (!issues.length) {
+    el.innerHTML = `<div class="card" style="border-color:rgba(16,185,129,.3);text-align:center;padding:36px">
+      <div style="font-size:32px;margin-bottom:10px">✅</div>
+      <div style="color:var(--green);font-weight:700;font-size:15px">No issues detected</div>
+      <div style="color:var(--muted);font-size:12px;margin-top:7px">Your data looks clean${fixLog.length?' after applying fixes':''}.</div>
+    </div>`; return;
+  }
+  const icons = {missing:'⬜',outlier:'📈',whitespace:'✂️',duplicate:'🔁'};
+  const labels = {missing:'Missing Values',outlier:'Outliers Detected',whitespace:'Whitespace Padding',duplicate:'Duplicate Rows'};
+  el.innerHTML = `<div style="color:var(--muted);font-size:12px;margin-bottom:12px">${issues.length} quality issue${issues.length!==1?'s':''} detected</div>` +
+    issues.map((iss,i) => `
+      <div class="issue-card">
+        <div class="issue-icon">${icons[iss.type]}</div>
+        <div class="issue-body">
+          <div class="issue-title">${labels[iss.type]} <span style="color:var(--muted);font-weight:400">in <code style="color:var(--cyan)">${iss.col}</code></span></div>
+          <div class="issue-sub">${iss.count} records (${iss.pct}%)</div>
+        </div>
+        <span class="severity sev-${iss.severity}">${iss.severity}</span>
+        <button class="fix-btn" onclick="applyFix(${i})">Auto-fix</button>
+      </div>`).join('');
+}
+
+// ── APPLY FIX ──────────────────────────────────────────────────────────────────
+function applyFix(idx) {
+  const iss = issues[idx]; let log = '';
+  if (iss.type==='missing') {
+    if (colTypes[iss.col]==='number') {
+      const nums = cleanData.map(r=>Number(r[iss.col])).filter(v=>!isNaN(v));
+      const mean = nums.reduce((a,b)=>a+b,0)/nums.length;
+      cleanData = cleanData.map(r=>(!r[iss.col]||r[iss.col]==='')?{...r,[iss.col]:mean.toFixed(2)}:r);
+      log=`Filled ${iss.count} missing values in "${iss.col}" with mean (${mean.toFixed(2)})`;
+    } else {
+      cleanData = cleanData.map(r=>(!r[iss.col]||r[iss.col]==='')?{...r,[iss.col]:'Unknown'}:r);
+      log=`Filled ${iss.count} missing values in "${iss.col}" with "Unknown"`;
+    }
+  } else if (iss.type==='whitespace') {
+    cleanData = cleanData.map(r=>({...r,[iss.col]:typeof r[iss.col]==='string'?r[iss.col].trim():r[iss.col]}));
+    log=`Trimmed whitespace from ${iss.count} values in "${iss.col}"`;
+  } else if (iss.type==='duplicate') {
+    const seen=new Set(); cleanData=cleanData.filter(r=>{const k=JSON.stringify(r);if(seen.has(k))return false;seen.add(k);return true;});
+    log=`Removed ${iss.count} duplicate rows`;
+  } else if (iss.type==='outlier') {
+    const nums=cleanData.map(r=>Number(r[iss.col])).filter(v=>!isNaN(v));
+    const s=[...nums].sort((a,b)=>a-b);
+    const q1=s[Math.floor(s.length*.25)],q3=s[Math.floor(s.length*.75)],iqr=q3-q1;
+    const lo=q1-1.5*iqr,hi=q3+1.5*iqr;
+    cleanData=cleanData.map(r=>{const n=Number(r[iss.col]);return !isNaN(n)&&(n<lo||n>hi)?{...r,[iss.col]:((q1+q3)/2).toFixed(2)}:r;});
+    log=`Capped ${iss.count} outliers in "${iss.col}" to IQR bounds`;
+  }
+  issues.splice(idx,1); fixLog.unshift(log);
+  updateStats(); renderDiagnose(); renderOverview(); renderExplore();
+  insightsLoaded=false;
+  document.getElementById('fix-log-section').style.display='block';
+  document.getElementById('fix-log-entries').innerHTML = fixLog.map(l=>`<div class="fix-entry">${l}</div>`).join('');
+}
+
+// ── RENDER EXPLORE ─────────────────────────────────────────────────────────────
+function renderExplore() {
+  const el = document.getElementById('col-explorer'); el.innerHTML='';
+  columns.forEach((col,ci) => {
+    const type=colTypes[col], st=computeStats(cleanData,col,type);
+    if(!st) return;
+    const card=document.createElement('div'); card.className='col-card';
+    const color=COLORS[ci%COLORS.length];
+    if(type==='number') {
+      card.innerHTML=`<div class="col-header">
+        <div><div class="col-name" style="color:${color}">${col}</div><div class="col-type">numeric</div></div>
+        <div class="mini-stats">
+          ${[['Mean',st.mean],['Median',st.median],['Std',st.std],['Min',st.min],['Max',st.max]].map(([l,v])=>`<div class="ms"><span>${v}</span>${l}</div>`).join('')}
+        </div>
+      </div><canvas style="max-height:90px"></canvas>`;
+      el.appendChild(card);
+      const bins=12, nums=st.nums, mn=Math.min(...nums), mx=Math.max(...nums), sz=(mx-mn)/bins||1;
+      const bkts=Array.from({length:bins},(_,b)=>({x:(mn+b*sz).toFixed(1),c:0}));
+      nums.forEach(v=>{const b=Math.min(Math.floor((v-mn)/sz),bins-1);bkts[b].c++;});
+      new Chart(card.querySelector('canvas').getContext('2d'),{type:'bar',data:{labels:bkts.map(b=>b.x),datasets:[{data:bkts.map(b=>b.c),backgroundColor:color+'bb',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#6b7280',font:{size:8}},grid:{display:false}},y:{ticks:{color:'#6b7280',font:{size:8}},grid:{color:'#1e2230'}}}}});
+    } else {
+      card.innerHTML=`<div class="col-header">
+        <div><div class="col-name" style="color:${color}">${col}</div><div class="col-type">categorical · ${st.unique} unique</div></div>
+      </div><canvas style="max-height:110px"></canvas>`;
+      el.appendChild(card);
+      new Chart(card.querySelector('canvas').getContext('2d'),{type:'bar',data:{labels:st.top.map(([k])=>k.length>14?k.slice(0,14)+'…':k),datasets:[{data:st.top.map(([,v])=>v),backgroundColor:st.top.map((_,i)=>COLORS[i%COLORS.length]+'cc'),borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#6b7280',font:{size:9}},grid:{color:'#1e2230'}},y:{ticks:{color:'#6b7280',font:{size:9}},grid:{display:false}}}}});
+    }
+  });
+}
+
+// ── AI INSIGHTS ────────────────────────────────────────────────────────────────
+async function loadInsights(force=false) {
+  if(insightsLoaded && !force) return;
+  insightsLoaded=true;
+  document.getElementById('insights-body').innerHTML='<div class="loading pulsing">✦ Analyzing patterns in your data...</div>';
+  document.getElementById('insights-meta').textContent='';
+  try {
+    const statsStr=columns.slice(0,8).map(c=>`${c}(${colTypes[c]}):${JSON.stringify(computeStats(cleanData,c,colTypes[c]))}`).join('\n');
+    const sample=JSON.stringify(cleanData.slice(0,50));
+    const system=`You are DataPulse's insight engine. Analyze this dataset and produce exactly 5 surprising, non-obvious insights. Each must start with a surprising finding and include specific numbers. Return exactly 5 insights separated by "|||". No numbering, no preamble. Be specific and data-driven.`;
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:[{role:'user',content:`Dataset: ${cleanData.length} rows, ${columns.length} cols\nStats:\n${statsStr}\nSample:\n${sample}`}]})});
+    const d=await res.json();
+    const text=d.content?.[0]?.text||'';
+    const parts=text.split('|||').map(s=>s.trim()).filter(Boolean);
+    if(!parts.length) throw new Error('No insights returned');
+    document.getElementById('insights-meta').textContent=parts.length+' AI-generated insights';
+    document.getElementById('insights-body').innerHTML=parts.map((ins,i)=>`
+      <div class="insight-card" style="border-left-color:${COLORS[i%COLORS.length]}">
+        <div class="insight-tag" style="color:${COLORS[i%COLORS.length]}">✦ Insight #${i+1}</div>
+        <div class="insight-text">${ins}</div>
+      </div>`).join('');
+  } catch(e) {
+    document.getElementById('insights-body').innerHTML=`<div class="card" style="border-color:rgba(239,68,68,.3)">
+      <div style="color:var(--red);font-weight:700;margin-bottom:8px">⚠️ Could not generate insights</div>
+      <div style="color:var(--muted);font-size:12px">The Anthropic API needs to be accessible. Check your network or API key configuration.<br><br>Error: ${e.message}</div>
+    </div>`;
+    insightsLoaded=false;
+  }
+}
+
+// ── CHAT ───────────────────────────────────────────────────────────────────────
+let chatHistory=[];
+async function sendChat() {
+  const inp=document.getElementById('chat-input');
+  const q=inp.value.trim(); if(!q) return;
+  inp.value=''; document.getElementById('send-btn').disabled=true;
+  appendMsg('user',q); chatHistory.push({role:'user',content:q});
+  const statsStr=columns.slice(0,6).map(c=>`${c}:${JSON.stringify(computeStats(cleanData,c,colTypes[c]))}`).join('\n');
+  const system=`You are DataPulse, an expert data analyst AI. Dataset: ${cleanData.length} rows, columns: ${columns.join(', ')}. Types: ${JSON.stringify(colTypes)}. Stats: ${statsStr}. Sample (30 rows): ${JSON.stringify(cleanData.slice(0,30))}. Answer concisely and insightfully. Surface non-obvious patterns. Under 120 words. Be direct and confident.`;
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system,messages:chatHistory})});
+    const d=await res.json();
+    const reply=d.content?.[0]?.text||'Sorry, no response.';
+    chatHistory.push({role:'assistant',content:reply});
+    appendMsg('ai',reply);
+  } catch(e) {
+    appendMsg('ai','⚠️ API error: '+e.message);
+  }
+  document.getElementById('send-btn').disabled=false;
+}
+
+function appendMsg(role,text) {
+  const msgs=document.getElementById('chat-messages');
+  const div=document.createElement('div'); div.className='msg '+role;
+  div.innerHTML=`<div class="bubble ${role}">${role==='ai'?'<span class="ai-tag">✦ DATAPULSE</span>':''}<span>${text}</span></div>`;
+  msgs.appendChild(div); msgs.scrollTop=msgs.scrollHeight;
+}
+
+// ── RESET ──────────────────────────────────────────────────────────────────────
+function resetApp() {
+  charts.forEach(c=>c.destroy()); charts=[]; chatHistory=[];
+  document.getElementById('upload-screen').style.display='flex';
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('reset-btn').style.display='none';
+  document.getElementById('quality-badge').style.display='none';
+  document.getElementById('file-name').textContent='';
+  document.getElementById('chat-messages').innerHTML='<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:16px">Ask anything about your data...</div>';
+  document.getElementById('file-input').value='';
+}
+</script>
+</body>
+</html>
